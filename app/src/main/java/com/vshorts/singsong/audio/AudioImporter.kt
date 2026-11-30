@@ -1,6 +1,7 @@
 package com.vshorts.singsong.audio
 
 import android.content.Context
+import android.media.AudioFormat
 import android.media.MediaCodec
 import android.media.MediaExtractor
 import android.media.MediaFormat
@@ -8,6 +9,8 @@ import android.net.Uri
 import android.provider.OpenableColumns
 import com.vshorts.singsong.AudioData
 import java.io.ByteArrayOutputStream
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
 
 object AudioImporter {
 
@@ -23,8 +26,7 @@ object AudioImporter {
                     }
                 }
             }
-        } catch (_: Exception) {
-        }
+        } catch (_: Exception) {}
         return name
     }
 
@@ -33,10 +35,9 @@ object AudioImporter {
         var codec: MediaCodec? = null
 
         try {
+            extractor = MediaExtractor()
             val pfd = context.contentResolver.openFileDescriptor(uri, "r") ?: return null
-            extractor = MediaExtractor().apply {
-                pfd.use { setDataSource(it.fileDescriptor) }
-            }
+            pfd.use { extractor.setDataSource(it.fileDescriptor) }
 
             var trackIndex = -1
             var mime = ""
@@ -65,6 +66,7 @@ object AudioImporter {
 
             var sampleRate = format.getInteger(MediaFormat.KEY_SAMPLE_RATE)
             var channels = format.getInteger(MediaFormat.KEY_CHANNEL_COUNT)
+            var pcmEncoding = AudioFormat.ENCODING_PCM_16BIT
 
             while (!outputDone) {
                 if (!inputDone) {
@@ -94,26 +96,38 @@ object AudioImporter {
                         if (outputBuffer != null) {
                             outputBuffer.position(info.offset)
                             outputBuffer.limit(info.offset + info.size)
-                            val chunk = ByteArray(info.size)
-                            outputBuffer.get(chunk)
-                            output.write(chunk)
+                            
+                            if (pcmEncoding == AudioFormat.ENCODING_PCM_FLOAT) {
+                                val floatBuffer = outputBuffer.asFloatBuffer()
+                                val floatArray = FloatArray(floatBuffer.remaining())
+                                floatBuffer.get(floatArray)
+                                val shortArray = ShortArray(floatArray.size)
+                                for(i in floatArray.indices) {
+                                    shortArray[i] = (floatArray[i].coerceIn(-1f, 1f) * 32767f).toInt().toShort()
+                                }
+                                val byteBuffer = ByteBuffer.allocate(shortArray.size * 2).order(ByteOrder.LITTLE_ENDIAN)
+                                byteBuffer.asShortBuffer().put(shortArray)
+                                output.write(byteBuffer.array())
+                            } else {
+                                val chunk = ByteArray(info.size)
+                                outputBuffer.get(chunk)
+                                output.write(chunk)
+                            }
                         }
                     }
                     codec.releaseOutputBuffer(outputIndex, false)
-                    if (info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM != 0) {
-                        outputDone = true
-                    }
+                    if (info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM != 0) outputDone = true
                 } else if (outputIndex == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED) {
                     val outFormat = codec.outputFormat
                     sampleRate = outFormat.getInteger(MediaFormat.KEY_SAMPLE_RATE)
                     channels = outFormat.getInteger(MediaFormat.KEY_CHANNEL_COUNT)
+                    pcmEncoding = outFormat.getInteger(MediaFormat.KEY_PCM_ENCODING, AudioFormat.ENCODING_PCM_16BIT)
                 }
             }
 
             codec.stop()
             codec.release()
             codec = null
-
             extractor.release()
             extractor = null
 
@@ -121,26 +135,15 @@ object AudioImporter {
             if (bytes.isEmpty()) return null
 
             var shorts = bytesToShortsLE(bytes)
-            if (channels > 1) {
-                shorts = Dsp.toMono(shorts, channels)
-            }
+            if (channels > 1) shorts = Dsp.toMono(shorts, channels)
 
             return AudioData(shorts, sampleRate, 1)
         } catch (e: Exception) {
             return null
         } finally {
-            try {
-                codec?.stop()
-            } catch (_: Exception) {
-            }
-            try {
-                codec?.release()
-            } catch (_: Exception) {
-            }
-            try {
-                extractor?.release()
-            } catch (_: Exception) {
-            }
+            try { codec?.stop() } catch (_: Exception) {}
+            try { codec?.release() } catch (_: Exception) {}
+            try { extractor?.release() } catch (_: Exception) {}
         }
     }
 }

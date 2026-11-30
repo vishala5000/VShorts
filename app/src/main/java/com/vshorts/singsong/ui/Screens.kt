@@ -1,6 +1,8 @@
 package com.vshorts.singsong.ui
 
 import android.Manifest
+import android.view.WindowManager
+import android.app.Activity
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
@@ -254,7 +256,8 @@ fun HomeScreen(nav: NavController) {
 @Composable
 fun RecordScreen(nav: NavController) {
     val context = LocalContext.current
-    val recorder = remember { AudioRecorder() }
+    val activity = context as? Activity
+    val recorder = remember { AudioRecorder(context) }
     val player = remember { PcmPlayer() }
     val scope = rememberCoroutineScope()
 
@@ -269,6 +272,7 @@ fun RecordScreen(nav: NavController) {
     var playingPreview by remember { mutableStateOf(false) }
 
     val amp by recorder.ampFlow.collectAsState()
+    val error by recorder.errorFlow.collectAsState()
     val wave by recorder.waveFlow.collectAsState()
     var elapsed by remember { mutableStateOf(0L) }
 
@@ -285,6 +289,18 @@ fun RecordScreen(nav: NavController) {
         while (state == AudioRecorder.State.RECORDING || state == AudioRecorder.State.PAUSED) {
             elapsed = recorder.elapsedMs
             delay(200)
+        }
+    }
+
+    
+    DisposableEffect(state) {
+        if (state == AudioRecorder.State.RECORDING || state == AudioRecorder.State.PAUSED) {
+            activity?.window?.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        } else {
+            activity?.window?.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        }
+        onDispose {
+            activity?.window?.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         }
     }
 
@@ -338,6 +354,12 @@ fun RecordScreen(nav: NavController) {
 
                     Spacer(Modifier.height(8.dp))
                     Text("Input level: ${(amp * 100).toInt()}%", color = Color.White.copy(alpha = 0.8f))
+
+            if (error != null) {
+                Spacer(Modifier.height(8.dp))
+                Text("Recording Error: $error", color = Color(0xFFFF5252), style = MaterialTheme.typography.bodyMedium)
+            }
+
                 }
             }
 
@@ -773,6 +795,18 @@ fun PreviewScreen(nav: NavController) {
         while (playing) {
             delay(250)
             position = (position + 250).coerceAtMost(duration)
+        }
+    }
+
+    
+    DisposableEffect(state) {
+        if (state == AudioRecorder.State.RECORDING || state == AudioRecorder.State.PAUSED) {
+            activity?.window?.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        } else {
+            activity?.window?.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        }
+        onDispose {
+            activity?.window?.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         }
     }
 
