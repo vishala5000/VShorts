@@ -9,18 +9,12 @@ import androidx.navigation.compose.rememberNavController
 fun SingSongApp() {
     SingSongTheme {
         val navController = rememberNavController()
-        NavHost(
-            navController = navController,
-            startDestination = "splash"
-        ) {
+        NavHost(navController = navController, startDestination = "splash") {
             composable("splash") { SplashScreen(navController) }
             composable("home") { HomeScreen(navController) }
             composable("record") { RecordScreen(navController) }
             composable("import") { ImportScreen(navController) }
-            composable("analysis") { AnalysisScreen(navController) }
-            composable("autotune") { AutoTuneScreen(navController) }
-            composable("music") { MusicScreen(navController) }
-            composable("mix") { MixScreen(navController) }
+            composable("magic") { MagicScreen(navController) }
             composable("preview") { PreviewScreen(navController) }
             composable("library") { LibraryScreen(navController) }
             composable("settings") { SettingsScreen(navController) }
