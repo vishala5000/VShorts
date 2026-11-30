@@ -8,37 +8,40 @@ object VocalProcessor {
         onProgress(0.1f, "Cleaning & Transparent Tuning")
         var mono = Dsp.toFloat(audio.samples)
         mono = Dsp.highPass(mono, audio.sampleRate, 80f)
-        mono = Dsp.noiseReduction(mono, 0.3f)
         
+        // Granular Pitch Correction (Formant Preserving)
         val scale = if (analysis.scaleMinor) intArrayOf(0, 2, 3, 5, 7, 8, 10) else intArrayOf(0, 2, 4, 5, 7, 9, 11)
-        mono = Dsp.transparentPitchCorrect(mono, audio.sampleRate, analysis.keyIndex, scale)
-        
-        onProgress(0.3f, "Cinematic EQ")
-        val hp = Biquad.highPass(audio.sampleRate, 80f)
-        val mudCut = Biquad.peakingEq(audio.sampleRate, 250f, 1.5f, -3f)
-        val presence = Biquad.peakingEq(audio.sampleRate, 3000f, 1.0f, 4f)
-        val air = Biquad.highShelf(audio.sampleRate, 10000f, 0.7f, 5f)
-        for (i in mono.indices) {
-            mono[i] = hp.process(mono[i])
-            mono[i] = mudCut.process(mono[i])
-            mono[i] = presence.process(mono[i])
-            mono[i] = air.process(mono[i])
+        val frame = 2048; val hop = 1024
+        val out = FloatArray(mono.size)
+        var start = 0
+        while (start + frame <= mono.size) {
+            val chunk = mono.copyOfRange(start, start + frame)
+            val freq = Pitch.detect(chunk, audio.sampleRate)
+            var processed = chunk
+            if (freq > 60f && freq < 1200f) {
+                val midi = Pitch.midiFromFreq(freq)
+                val target = Pitch.nearestScaleMidi(midi, analysis.keyIndex, scale)
+                val diff = target - midi
+                if (kotlin.math.abs(diff) > 0.20f) {
+                    val ratio = 2f.pow(diff * 0.9f / 12f)
+                    processed = Dsp.granularPitchShift(chunk, ratio, audio.sampleRate)
+                }
+            }
+            for (i in 0 until frame) {
+                if (start + i < out.size) out[start + i] = processed[i]
+            }
+            start += hop
         }
+        mono = out
         
-        onProgress(0.5f, "Compression")
-        mono = Dsp.compress(mono, audio.sampleRate, 0.6f)
+        onProgress(0.4f, "Cinematic EQ & Compression")
+        mono = Dsp.multibandCompress(mono, audio.sampleRate)
         
+        onProgress(0.7f, "Lush FDN Reverb")
+        // Convert to stereo for reverb
         var stereo = FloatArray(mono.size * 2)
         for (i in mono.indices) { stereo[i * 2] = mono[i]; stereo[i * 2 + 1] = mono[i] }
-        
-        onProgress(0.7f, "Vocal Doubling & Width")
-        stereo = Dsp.vocalDoubler(stereo, audio.sampleRate, 0.6f)
-        
-        onProgress(0.8f, "Ping-Pong Delay")
-        stereo = Dsp.pingPongDelay(stereo, audio.sampleRate, analysis.bpm, 0.25f)
-        
-        onProgress(0.9f, "Lush Reverb")
-        stereo = Dsp.lushReverb(stereo, audio.sampleRate, 0.35f, 20)
+        stereo = Dsp.fdnReverb(stereo, audio.sampleRate, 0.35f, 0.85f)
         
         onProgress(1.0f, "Mastering Limiter")
         stereo = Dsp.truePeakLimiter(stereo, 0.95f)

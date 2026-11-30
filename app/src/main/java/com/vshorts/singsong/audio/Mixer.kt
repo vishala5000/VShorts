@@ -15,8 +15,9 @@ object Mixer {
             val vL = if (i * 2 < vocal.samples.size) vocal.samples[i * 2] / 32768f * 1.2f else 0f
             val vR = if (i * 2 + 1 < vocal.samples.size) vocal.samples[i * 2 + 1] / 32768f * 1.2f else 0f
             
+            // Sidechain Ducking (Music ducks when Vocal is loud)
             vocalEnv = max(abs(vL), vocalEnv * 0.995f)
-            val duck = 1f - (0.75f * vocalEnv.coerceAtMost(1f))
+            val duck = 1f - (0.6f * vocalEnv.coerceAtMost(1f))
             
             val musicL = if (music.channels == 2 && 2 * i < music.samples.size) music.samples[2 * i] / 32768f * duck else 0f
             val musicR = if (music.channels == 2 && 2 * i + 1 < music.samples.size) music.samples[2 * i + 1] / 32768f * duck else musicL
