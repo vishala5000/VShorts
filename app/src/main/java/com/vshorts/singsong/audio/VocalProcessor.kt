@@ -2,6 +2,8 @@ package com.vshorts.singsong.audio
 
 import com.vshorts.singsong.AudioData
 import com.vshorts.singsong.AnalysisResult
+import kotlin.math.pow
+import kotlin.math.abs
 
 object VocalProcessor {
     fun processFilmVocal(audio: AudioData, analysis: AnalysisResult, onProgress: (Float, String) -> Unit): AudioData {
@@ -22,7 +24,7 @@ object VocalProcessor {
                 val midi = Pitch.midiFromFreq(freq)
                 val target = Pitch.nearestScaleMidi(midi, analysis.keyIndex, scale)
                 val diff = target - midi
-                if (kotlin.math.abs(diff) > 0.20f) {
+                if (abs(diff) > 0.20f) {
                     val ratio = 2f.pow(diff * 0.9f / 12f)
                     processed = Dsp.granularPitchShift(chunk, ratio, audio.sampleRate)
                 }
