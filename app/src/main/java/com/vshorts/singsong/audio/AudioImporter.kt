@@ -35,9 +35,10 @@ object AudioImporter {
         var codec: MediaCodec? = null
 
         try {
-            extractor = MediaExtractor()
             val pfd = context.contentResolver.openFileDescriptor(uri, "r") ?: return null
-            pfd.use { extractor.setDataSource(it.fileDescriptor) }
+            val ext = MediaExtractor()
+            extractor = ext
+            pfd.use { ext.setDataSource(it.fileDescriptor) }
 
             var trackIndex = -1
             var mime = ""

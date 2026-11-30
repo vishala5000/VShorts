@@ -11,6 +11,7 @@ import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.sin
 import kotlin.math.sqrt
+import kotlin.math.pow
 
 fun AudioData.toBytes(): ByteArray {
     val buffer = ByteBuffer.allocate(samples.size * 2).order(ByteOrder.LITTLE_ENDIAN)
@@ -86,6 +87,18 @@ class Biquad {
 }
 
 object Dsp {
+    fun toMono(samples: ShortArray, channels: Int): ShortArray {
+        if (channels <= 1 || samples.size < channels) return samples
+        val frames = samples.size / channels
+        val out = ShortArray(frames)
+        for (i in 0 until frames) {
+            var sum = 0
+            for (c in 0 until channels) sum += samples[i * channels + c]
+            out[i] = (sum / channels).toShort()
+        }
+        return out
+    }
+
     fun toFloat(samples: ShortArray): FloatArray = FloatArray(samples.size) { samples[it] / 32768f }
     fun toShort(samples: FloatArray): ShortArray = ShortArray(samples.size) { (samples[it].coerceIn(-1f, 1f) * 32767f).toInt().toShort() }
     
