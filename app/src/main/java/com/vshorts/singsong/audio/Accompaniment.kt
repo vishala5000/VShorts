@@ -6,6 +6,6 @@ import com.vshorts.singsong.ProcessingSettings
 
 object Accompaniment {
     fun generate(vocal: AudioData, analysis: AnalysisResult, settings: ProcessingSettings): AudioData {
-        return Synth.generateTrack(analysis, vocal.durationMs, vocal.sampleRate)
+        return Synth.generateTrack(vocal, analysis, settings)
     }
 }

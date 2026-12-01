@@ -19,7 +19,7 @@ object VocalProcessor {
         val scale = if (analysis.scaleMinor) intArrayOf(0, 2, 3, 5, 7, 8, 10) else intArrayOf(0, 2, 4, 5, 7, 9, 11)
         val frame = 2048; val hop = 1024
         val out = FloatArray(mono.size)
-        val window = FloatArray(frame) { 0.5f - 0.5f * Math.cos(2 * Math.PI * it / (frame - 1)) }
+        val window = FloatArray(frame) { (0.5 - 0.5 * Math.cos(2.0 * Math.PI * it / (frame - 1))).toFloat() }
         var start = 0
         while (start + frame <= mono.size) {
             val chunk = mono.copyOfRange(start, start + frame)
